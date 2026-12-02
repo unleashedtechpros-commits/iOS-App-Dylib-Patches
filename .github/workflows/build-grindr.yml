@@ -1,1 +1,47 @@
 
+name: Build Grindr ad-hiding tweak
+
+on:
+  push:
+    paths:
+      - ".github/workflows/build-grindr.yml"
+      - "src/tweaks/grindr/GrindrAds.m"
+      - "scripts/compile"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Check out repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Compile ARM64 iOS dylib
+        run: |
+          chmod +x ./scripts/compile
+          EXTRA_FLAGS="-miphoneos-version-min=17.0" ./scripts/compile src/tweaks/grindr/GrindrAds.m
+          test -s build/GrindrAds.dylib
+          file build/GrindrAds.dylib
+          lipo -info build/GrindrAds.dylib
+
+      - name: Package build
+        run: |
+          mkdir -p dist
+          cp build/GrindrAds.dylib dist/
+          cd dist
+          zip -9 ../GrindrAds-iOS17-arm64.zip GrindrAds.dylib
+
+      - name: Upload compiled dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: GrindrAds-iOS17-arm64
+          path: |
+            build/GrindrAds.dylib
+            GrindrAds-iOS17-arm64.zip
+          if-no-files-found: error
+          retention-days: 30
